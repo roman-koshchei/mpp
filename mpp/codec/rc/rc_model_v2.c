@@ -454,7 +454,15 @@ MPP_RET bits_model_alloc(RcModelV2Ctx *ctx, EncRcTaskInfo *cfg, RK_S64 total_bit
     RK_S32 vi_scale = ctx->vi_scale;
     RK_S32 alloc_bits = 0;
     RK_S32 super_bit_thr = 0x7fffffff;
-    RK_S64 total_bits_fix = total_bits;
+    RK_S64 total_bits_fix;
+
+    if (usr_cfg->gop_mode != SMART_P && gop_len > 1 && !usr_cfg->refresh_len) {
+        RK_S32 eff_gop = mpp_clip(MPP_MAX(ctx->intra_gap, ctx->frm_since_intra + 1), 2, gop_len);
+
+        total_bits = total_bits * eff_gop / gop_len;
+        gop_len = eff_gop;
+    }
+    total_bits_fix = total_bits;
 
     ctx->i_scale = 80 * ctx->i_sumbits / (2 * ctx->p_sumbits);
     i_scale = ctx->i_scale;
@@ -1133,6 +1141,8 @@ MPP_RET bits_model_init(RcModelV2Ctx *ctx)
     ctx->first_frm_flg = 1;
     ctx->gop_frm_cnt = 0;
     ctx->gop_qp_sum = 0;
+    ctx->intra_gap = gop_len;
+    ctx->frm_since_intra = 0;
 
     if (!usr_cfg->fps_chg_prop) {
         usr_cfg->fps_chg_prop = 25;
@@ -1824,6 +1834,14 @@ MPP_RET rc_model_v2_end(void *ctx, EncRcTask *task)
 
     p->gop_frm_cnt++;
     p->gop_qp_sum += p->start_qp;
+
+    if (cfg->frame_type == INTRA_FRAME) {
+        if (p->frm_since_intra)
+            p->intra_gap = (p->intra_gap + p->frm_since_intra) / 2;
+        p->frm_since_intra = 1;
+    } else {
+        p->frm_since_intra++;
+    }
 
     p->pre_mean_qp = cfg->quality_real;
     p->pre_iblk4_prop = cfg->iblk4_prop;

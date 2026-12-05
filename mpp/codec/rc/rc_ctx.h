@@ -94,6 +94,8 @@ typedef struct RcModelV2Ctx_t {
     RK_S32          prev_md_prop;
     RK_S32          gop_qp_sum;
     RK_S32          gop_frm_cnt;
+    RK_S32          intra_gap;
+    RK_S32          frm_since_intra;
     RK_S32          pre_iblk4_prop;
 
     RK_S32          reenc_cnt;
